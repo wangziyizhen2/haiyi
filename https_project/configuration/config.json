@@ -1,0 +1,24 @@
+{
+    "device": "cpu",
+    "concurrency_count" : 2,
+    "disk_usage_threshold_percent": 90,
+    "local_model":{
+        "model_url": "http://172.20.32.99:8000/v1",
+        "model_name": "Qwen3.5-4B"
+    },
+    "tianxuan":
+    {
+        "ip":"10.50.37.63",
+        "port":"8686",
+        "new_session_api": "/api/ai_apaas/v1/app/conversation",
+        "file_upload_api": "/api/ai_apaas/v1/app/conversation/file/upload",
+        "conversation_api":"/api/ai_apaas/v1/app/conversation/runs",
+        "ak":"c77cb4fb88804522b2f4db2007fdae7d",
+        "sk":"89f3ee41876541bcae322dcc7f56b0df",
+        "api_key":"sk-63b37770-c5cd-420e-638f-82f991e245fc",
+        "user_id":"b2dbe33287124a729709340a1a535418",
+        "app_id":"fc76c937-2b39-4786-9d6a-e84607dc4320",
+        "authorization":"Bearer sk-63b37770-c5cd-420e-638f-82f991e245fc",
+        "x_authorization":"Bearer private-x|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJiODY2ZWMwOC02YWY5LTQyMTEtOWQwZC1hZGFkYWNiMzYxNjAiLCJzdWIiOiJiMmRiZTMzMjg3MTI0YTcyOTcwOTM0MGExYTUzNTQxOCIsImFpYmFzZV9wcm9qZWN0X2lkIjoiIn0.LCOrty6RnMKK_Q3wR2RXPpHW5yQiOe79afJ_5Jo-Xzw"
+    }
+}

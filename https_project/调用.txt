@@ -1,0 +1,31 @@
+
+  
+服务启动方式：
+HTTP方式
+python -m uvicorn api.server:app --host 0.0.0.0 --port [端口]
+
+HTTPS方式：
+uvicorn api.server:app \
+  --host 0.0.0.0 \
+  --port 7062 \
+  --ssl-keyfile cert/server.key \
+  --ssl-certfile cert/server.crt
+
+生成自签证书（一次性）
+openssl req -x509 -newkey rsa:2048 \
+  -keyout server.key \
+  -out server.crt \
+  -days 365 \
+  -nodes
+
+
+接口调用方式：
+curl -X POST http://172.20.32.127:7061   -H "Content-Type: application/json"   -d '{"task_type":"DeviceName","image_path":"/data/gjs/images/1.jpg"}'
+
+curl -k -X POST https://172.20.32.127:7062   -H "Content-Type: application/json"   -d '{"task_type":"DeviceName","image_path":"/data/gjs/images/1.jpg"}'
+
+curl -X POST http://172.20.32.127:7061   -H "Content-Type: application/json"   -d '{"task_type":"DeviceName","image_path":"/data/gjs/project/guizhou/images/test/d1.jpg"}'
+
+curl -X POST http://172.20.32.127:7061 -H "Content-Type: application/json" -d '{"task_type":"DeviceName","image_path":"/data/gjs/project/guizhou/images/test/d1.jpg"}'
+
+curl -X POST http://172.20.32.127:7061 -F "task_type=DeviceName" -F "file=@/data/gjs/project/guizhou/images/test/d1.jpg"
