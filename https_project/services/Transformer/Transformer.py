@@ -60,7 +60,6 @@ class Transformer(BaseTask):
     def handle(self, img_path: str, time_str) -> dict:
         img_name = os.path.splitext(os.path.basename(img_path))[0]
 
-        '''
         #创建上传文件的session
         if self.tx_new_session() is False:
             logger.error("创建文件上传会话失败，无法继续后续操作")
@@ -92,9 +91,9 @@ class Transformer(BaseTask):
                 "success": True,
                 "result": self.tx_result_json
             }
-        '''
 
         #调用vl模型识别
+        '''
         if config_manager.local_model["model_url"] and config_manager.local_model["model_name"]:
             timer_manager.start("Transformer_VLLM")
 
@@ -190,6 +189,7 @@ class Transformer(BaseTask):
                     "success": False,
                     "error_message": f"no VLLM model."
                 }
+        '''
 
     def process(self, input_path: str) -> dict:
         result = {}

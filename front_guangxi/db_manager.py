@@ -57,5 +57,5 @@ class MySQLManager:
                     raise e
 
 # 暴露全局单例对象
-db = MySQLManager()
-ocsdb = MySQLManager()
+db_manager = MySQLManager()
+ocsdb_manager = MySQLManager()

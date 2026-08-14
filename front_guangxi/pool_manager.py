@@ -51,4 +51,4 @@ class TaskPoolManager:
         logger.info("任务池已安全关闭")
 
 # 暴露一个全局的单例任务池，供 server.py 导入使用
-global_pool = TaskPoolManager(max_workers=4)
+pool_manager = TaskPoolManager(max_workers=4)

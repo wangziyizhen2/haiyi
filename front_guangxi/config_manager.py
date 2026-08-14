@@ -52,7 +52,7 @@ class ConfigManager:
 
         #server
         self.host = self._get(config, "server", "host", "")
-        self.port = self._get_int(config, "server", "port", "")
+        self.port = self._get_int(config, "server", "port", 7776)
         
         #db
         self.db_host = self._get(config, "db", "host", "")

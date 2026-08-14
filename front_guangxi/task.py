@@ -7,12 +7,15 @@ import zipfile
 import os
 import shutil
 from collections import Counter
-from db import db
-from db import ocsdb
+from db_manager import db_manager
+from db_manager import ocsdb_manager
 from itertools import groupby
+from oss_manager import oss_manager
 from config_manager import config_manager
 
 logger = logging.getLogger("task")
+
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 #value 第一个参数 0单张图片，1批量图片
 #value 第二个参数 设备类型
@@ -35,27 +38,38 @@ RULESMAP = {
 
 
 class RuleTask:
-    def __init__(self, dwbm: str, start_time: str, end_time: str, tmjhGzmc: str):
+    def __init__(self, rule_data):
         """
         初始化任务的初始参数。一个 HTTP 请求可以生成多个此类对象。
         """
         self.task_id = str(uuid.uuid4())
-        self.dwbm = dwbm
-        self.start_time = start_time
-        self.end_time = end_time
-        self.tmjhGzmc = tmjhGzmc
+        self.ryld = rule_data.get("ryld", "")
+        self.dwbm = rule_data.get("dwbm", "")
+        self.start_time = rule_data.get("start_time", "")
+        self.end_time   = rule_data.get("end_time", "")
+        self.ywhcType0 = rule_data.get("ywhcType0", "")
+        self.ywhcType1 = rule_data.get("ywhcType1", "")
+        self.ywhcType2 = rule_data.get("ywhcType2", "")
+        self.tmjhGzbh  = rule_data.get("tmjhGzbh", "")
+        self.tmjhGzmc  = rule_data.get("tmjhGzmc", "")
+        self.tmjhGzsm  = rule_data.get("tmjhGzsm", "")
+        
+        #self.dwbm = dwbm
+        #self.start_time = start_time
+        #self.end_time = end_time
+        #self.tmjhGzmc = tmjhGzmc
         self.line_data = {}     #馈线合集
         self.device_data = {} #设备合集
         self.result_list = []
 
     def get_line_data(self):
         #从数据库中获取馈线数据
-        sql = " SELECT * FROM gjstest WHERE dwbm = %s AND update_time > %s AND update_time < %s AND task_status=1  ORDER BY line_id ASC "
+        sql = " SELECT * FROM sbzx_pic WHERE dwbm = %s AND update_time > %s AND update_time < %s AND is_pic_exist=1  ORDER BY line_id ASC "
         #参数变成了一个元组，严格按照 %s 出现的顺序对应
         params = (self.dwbm, self.start_time, self.end_time)
-        # 调用查询
+        #调用查询
         try:
-            results = db.fetch_all(sql, params)
+            results = db_manager.fetch_all(sql, params)
             #使用 groupby 进行分组，key 指定为字典中的 'line_id'
             for line_id, group in groupby(results, key=lambda x: x['line_id']):
                 #group 是一个迭代器，将其转换为列表，里面包含了当前 line_id 的所有行数据
@@ -63,14 +77,18 @@ class RuleTask:
                 self.line_data[line_id] = []
                 for row in group_rows:
                     #id line_id update_time task_status dwbm
-                    line_id = row['line_id']
+                    line_id   = row['line_id']
+                    line_name = row['line_name']
                     device_id = row['id']
                     classify_name = row['classify_name']
+                    path = f"{self.dwbm}/{line_id}/{device_id}.zip"
                     #获得不同馈线的设备id，放到组合里，key是馈线id
                     self.line_data[line_id].append({
                         "device_id": device_id,
                         "classify_name": classify_name,
-                        "path":""#todo
+                        "line_id": line_id,
+                        "line_name" : line_name,
+                        "path": path
                     })
             return True
         except Exception:
@@ -79,17 +97,40 @@ class RuleTask:
 
     def get_picture(self):
         for line_id, devices in self.line_data.items():
+            #line_id 馈线id
+            #devices 各个设备
             for device in devices:
+                path = device.path
+                line_dir = os.path.join(CURRENT_DIR, "picture", self.dwbm, line_id)
+                os.makedirs(line_dir, exist_ok=True)
+                file_name = path.split('/')[-1]
+                local_file_path = os.path.join(line_dir, file_name)
+                try:
+                    logger.info(f"oss downloading file:{path} ")
+                    oss_manager.bucket.get_object_to_file(path, local_file_path)
+                    logger.info(f"oss download file {path} success")
+                except Exception as e:
+                    logger.error(f"oss download file error: {e}")
+
+                extract_dir = os.path.splitext(path)[0]
+                os.makedirs(extract_dir, exist_ok=True)
+                try:
+                    with zipfile.ZipFile(path, 'r') as zip_ref:
+                        zip_ref.extractall(extract_dir)
+                        device['path'] = extract_dir
+                except Exception as e:
+                    logger.error(f"file:{zip_path} unzip failed...")
+
                 #获取设备id
-                device_id = device['device_id']
+                #device_id = device['device_id']
                 #根据设备id去获取图片，todo，这里可能出现的问题是，多个任务，可能会多次获取同一张图片。这个问题暂时不处理，就多次获取
                 #搞个假的，去服务器用cp获取图片，todo，放到不同目录，用task_id去区分
-                src_file = f"/data/gjs/test_then_del/images/{device_id}.jpg"  # 假设图片在这个路径
-                line_id_dir = f"/data/gjs/test_then_del/images2/{line_id}"
-                os.makedirs(line_id_dir, exist_ok=True)
-                dst_file = f"{line_id_dir}/{device_id}.jpg"
-                shutil.copy2(src_file, dst_file)
-                device['path'] = dst_file  # 更新设备字典中的路径
+                #src_file = f"/data/gjs/test_then_del/images/{device_id}.jpg"  # 假设图片在这个路径
+                #line_id_dir = f"/data/gjs/test_then_del/images2/{line_id}"
+                #os.makedirs(line_id_dir, exist_ok=True)
+                #dst_file = f"{line_id_dir}/{device_id}.jpg"
+                #shutil.copy2(src_file, dst_file)
+                #device['path'] = dst_file  # 更新设备字典中的路径
 
             #一条馈线处理完成
     
@@ -128,8 +169,8 @@ class RuleTask:
         response = requests.post(url, json=json_data)
         #todo 是否需要处理回复的message
 
-    def single_check(self, rule_map, line_id, devices):
-        #单张图片
+    def single_check(self, rule_map, line_id, line_name, devices):
+        #单张图片校验
         rule_devicetype = rule_map[1] if rule_map else None
         rule_paramtype  = rule_map[2] if rule_map else None
         for device in devices:
@@ -139,18 +180,21 @@ class RuleTask:
             if device_type != rule_devicetype:
                 logger.info(f"line:{line_id} device ID:{device_id} device type:{device_type}  with rule device type:{rule_devicetype} not same, continue")
                 continue
-            #可能还有一种情况，前端传入的内容确实没有设备类型，或者泛设备类型，有这种需求再考虑处理...
+            #可能存在一种情况，前端传入的内容确实没有设备类型，或者泛设备类型，有这种需求再考虑处理
             
-            img_path = f"/data/gjs/test_then_del/images2/{line_id}/{device_id}.jpg"
-            
-            success, response = self.ocr_process(device_type, img_path)
-            if success == False:
-                json_data = {
-                    "line_id":line_id,
-                    "results":[],
-                    "error":"ocr process failed"
-                }
-                self.send_message(json_data)
+            img_dir = device['path']
+            for item in os.listdir(img_dir):
+                img_path = os.path.join(img_dir, item)
+                if os.path.isfile(img_path):
+                    success, response = self.ocr_process(device_type, img_path)
+                    if success == False:
+                        continue
+                        #json_data = {
+                        #    "line_id":line_id,
+                        #    "results":[],
+                        #    "error":"ocr process failed"
+                        #}
+                        #self.send_message(json_data)
 
             device_name = os.path.basename(img_path)
             if device_name not in response:
@@ -185,7 +229,7 @@ class RuleTask:
             #todo 需要处理结果中的中文吗 比如三相->3相
             device_params = (self.dwbm, device_id, f'%{device_type}%')
 
-            device_results = ocsdb.fetch_all(device_sql, device_params)
+            device_results = ocsdb_manager.fetch_all(device_sql, device_params)
 
             for row in device_results:
                 #得到结果，保存起来，后面的规则可能用到
@@ -210,12 +254,43 @@ class RuleTask:
                             "message":self.tmjhGzmc
                             })
                         logger.info(f"single check not pass, ocr:{ocr_value}, sql:{ocs_value}")
-                        
+                        json_data = {
+                            "dwbm":self.dwbm,
+                            "ryld":self.ryld,
+                            "ywhcType0":self.ywhcType0,
+                            "ywhcType1":self.ywhcType1,
+                            "ywhcType2":self.ywhcType2,
+                            "tmjhGzbh":self.tmjhGzbh,
+                            "tmjhGzmc":self.tmjhGzmc,
+                            "tmjhYcsm":"台账:{ocs_value}, 图像:{ocr_value}, 校验不通过",
+                            "kxGisid":line_id,
+                            "kxMc":line_name,
+                            "sbGisid":device_id,
+                            "sbmc":"",
+                            "sbFl":device_type
+                        }
+
+        return
         #一条馈线所有图片处理完毕
+        '''
         json_data = {
             "line_id":line_id,
             "results":[]
+            "dwbm":self.dwbm,
+            "ryld":self.ryld,
+            "ywhcType0":self.ywhcType0,
+            "ywhcType1":self.ywhcType1,
+            "ywhcType2":self.ywhcType2,
+            "tmjhGzbh":self.tmjhGzbh,
+            "tmjhGzmc":self.tmjhGzmc,
+            "tmjhYcsm":
+            "kxGisid":line_id,
+            "kxMc":,
+            "sbGisid":device_id,
+            "sbmc":,
+            "sbFl":
         }
+        '''
         for result in self.result_list:
             device_id1 = result["device_id"]
             message = result["message"]
@@ -225,7 +300,7 @@ class RuleTask:
         self.send_message(json_data)
         self.result_list = []
 
-    def multi_check(self, rule_map, line_id, devices):
+    def multi_check(self, rule_map, line_id, line_name, devices):
         #批量，不需要打包图片，单张图片进行识别，最后由当前程序进行处理
         rule_devicetype = rule_map[1] if rule_map else None
         rule_paramtype = rule_map[2] if rule_map else None
@@ -243,7 +318,7 @@ class RuleTask:
             #调用图像识别程序
             task_type = f"{rule_devicetype}{rule_paramtype}"
             success,response = self.ocr_process(task_type, img_path)
-            logger.error(f"gjs test --> multi check ocr process success is {success}")
+            logger.info(f"gjs test --> multi check ocr process success is {success}")
             if success == False:
                 continue
 
@@ -290,6 +365,7 @@ class RuleTask:
     def check(self):
         for line_id, devices in self.line_data.items():
             logger.info(f"start line {line_id} check")
+            line_name = devices[0]['line_name'] if devices else ""
             #判断规则，如果规则是一批图片，则打包图片
             rule_map = RULESMAP.get(self.tmjhGzmc, None)
             rule_batch = rule_map[0] if rule_map else None  #规则是单张图片还是一批图片识别
@@ -302,16 +378,19 @@ class RuleTask:
                 logger.error(f"line_id is null, continue")
                 continue
             if rule_batch == 0:
-                self.single_check(rule_map, line_id, devices)
+                self.single_check(rule_map, line_id, line_name, devices)
             elif rule_batch == 1:
-                self.multi_check(rule_map, line_id, devices)
+                self.multi_check(rule_map, line_id, line_name, devices)
             else:
                 logger.info(f"unknown rule type: {self.tmjhGzmc}")
                 continue
     
     def clean(self):
-        pass
-        #删除所有中间数据
+        picture_dir = os.path.join(CURRENT_DIR, "picture")
+        if os.path.exists(picture_dir):
+            shutil.rmtree(picture_dir)
+        else:
+            logger.info(f"clean dir not exist: {picture_dir}")
 
     def execute(self):
         """
